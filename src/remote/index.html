@@ -16,23 +16,23 @@
 <body>
   <header>
     <div class="brand">sofá</div>
-    <div id="now" class="now">conectando…</div>
+    <div id="now" class="now" data-i18n="remote.connecting">conectando…</div>
     <span id="dot" class="dot"></span>
   </header>
 
   <nav class="apps" id="apps"></nav>
 
   <div class="tabs">
-    <button class="tab active" data-tab="pad">Controle</button>
-    <button class="tab" data-tab="touch">Touchpad</button>
-    <button class="tab" data-tab="kbd">Teclado</button>
+    <button class="tab active" data-tab="pad" data-i18n="remote.tabPad">Controle</button>
+    <button class="tab" data-tab="touch" data-i18n="remote.tabTouch">Touchpad</button>
+    <button class="tab" data-tab="kbd" data-i18n="remote.tabKbd">Teclado</button>
   </div>
 
   <section id="pad" class="view active">
     <div class="topbtns">
-      <button class="btn" data-a='{"type":"back"}'>↩<small>Voltar</small></button>
-      <button class="btn" data-a='{"type":"home"}'>⌂<small>Início</small></button>
-      <button class="btn" id="mic-btn">🎤<small>Voz</small></button>
+      <button class="btn" data-a='{"type":"back"}'>↩<small data-i18n="remote.back">Voltar</small></button>
+      <button class="btn" data-a='{"type":"home"}'>⌂<small data-i18n="remote.home">Início</small></button>
+      <button class="btn" id="mic-btn">🎤<small data-i18n="remote.voice">Voz</small></button>
     </div>
     <div class="dpad">
       <button class="d up" data-a='{"type":"nav","dir":"up"}' data-repeat>▲</button>
@@ -47,32 +47,32 @@
       <button class="btn" data-a='{"type":"seek","dir":"fwd"}' data-repeat>⏩</button>
     </div>
     <div class="volume">
-      <button class="btn" data-a='{"type":"volume","dir":"voldown"}' data-repeat>－<small>Volume</small></button>
-      <button class="btn" data-a='{"type":"volume","dir":"volup"}' data-repeat>＋<small>Volume</small></button>
-      <button class="btn" data-a='{"type":"aspect"}'>⛶<small>Proporção</small></button>
-      <button class="btn" data-a='{"type":"volume","dir":"mute"}'>🔇<small>Mudo</small></button>
+      <button class="btn" data-a='{"type":"volume","dir":"voldown"}' data-repeat>－<small data-i18n="remote.volume">Volume</small></button>
+      <button class="btn" data-a='{"type":"volume","dir":"volup"}' data-repeat>＋<small data-i18n="remote.volume">Volume</small></button>
+      <button class="btn" data-a='{"type":"aspect"}'>⛶<small data-i18n="remote.aspect">Proporção</small></button>
+      <button class="btn" data-a='{"type":"volume","dir":"mute"}'>🔇<small data-i18n="remote.mute">Mudo</small></button>
     </div>
   </section>
 
   <section id="touch" class="view">
-    <div id="pad-area" class="pad-area"><span>Deslize para mover o mouse<br>Toque para clicar · dois dedos para rolar</span></div>
+    <div id="pad-area" class="pad-area"><span data-i18n-html="remote.touchHelp">Deslize para mover o mouse<br>Toque para clicar · dois dedos para rolar</span></div>
     <div class="mouse-btns">
-      <button class="btn" data-a='{"type":"click","button":"left"}'>Clique</button>
-      <button class="btn" data-a='{"type":"click","button":"right"}'>Botão direito</button>
+      <button class="btn" data-a='{"type":"click","button":"left"}' data-i18n="remote.click">Clique</button>
+      <button class="btn" data-a='{"type":"click","button":"right"}' data-i18n="remote.rightClick">Botão direito</button>
     </div>
   </section>
 
   <section id="kbd" class="view">
-    <p class="muted">Fale um comando (toque no 🎤 do teclado do celular) ou digite: <b>abrir Netflix</b>, <b>procurar Round 6</b>, <b>pausar</b>, <b>aumentar volume</b>.</p>
+    <p class="muted" data-i18n-html="remote.kbdHelp">Fale um comando (toque no 🎤 do teclado do celular) ou digite: <b>abrir Netflix</b>, <b>procurar Round 6</b>, <b>pausar</b>, <b>aumentar volume</b>.</p>
     <form id="text-form">
-      <input id="text" autocomplete="off" autocapitalize="off" placeholder="Comando ou texto…" enterkeyhint="send">
-      <button class="btn" id="cmd-btn">Comando</button>
+      <input id="text" autocomplete="off" autocapitalize="off" data-i18n-placeholder="remote.placeholder" placeholder="Comando ou texto…" enterkeyhint="send">
+      <button class="btn" id="cmd-btn" data-i18n="remote.command">Comando</button>
     </form>
     <div class="keys four">
-      <button class="btn" data-a='{"type":"key","key":"Backspace"}' data-repeat>⌫ Apagar</button>
+      <button class="btn" data-a='{"type":"key","key":"Backspace"}' data-repeat data-i18n="remote.delete">⌫ Apagar</button>
       <button class="btn" data-a='{"type":"key","key":"Enter"}'>↵ Enter</button>
-      <button class="btn" id="type-btn">⌨ Digitar na TV</button>
-      <button class="btn" data-a='{"type":"volume","dir":"mute"}'>🔇 Mudo</button>
+      <button class="btn" id="type-btn" data-i18n="remote.typeOnTv">⌨ Digitar na TV</button>
+      <button class="btn" data-a='{"type":"volume","dir":"mute"}' data-i18n="remote.muteKey">🔇 Mudo</button>
     </div>
   </section>
 

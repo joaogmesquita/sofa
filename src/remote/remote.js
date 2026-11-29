@@ -1,6 +1,21 @@
 let ws;
 let queue = [];
 
+// textos chegam junto com o estado do Sofá (mesmo idioma do launcher)
+let L = {};
+let lang = '';
+const t = (k) => L[k] || '…';
+
+function applyText(state) {
+  if (!state.strings || state.lang === lang) return;
+  L = state.strings;
+  lang = state.lang;
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => (el.innerHTML = t(el.dataset.i18nHtml)));
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => (el.placeholder = t(el.dataset.i18nPlaceholder)));
+}
+
 function connect() {
   ws = new WebSocket(`ws://${location.host}/ws`);
   ws.onopen = () => {
@@ -10,7 +25,7 @@ function connect() {
   };
   ws.onclose = () => {
     document.getElementById('dot').classList.remove('on');
-    document.getElementById('now').textContent = 'reconectando…';
+    document.getElementById('now').textContent = t('remote.reconnecting');
     setTimeout(connect, 1500);
   };
   ws.onmessage = (e) => {
@@ -30,7 +45,8 @@ function buzz() {
 }
 
 function render(state) {
-  document.getElementById('now').textContent = state.active ? `▶ ${state.active}` : 'No menu do Sofá';
+  applyText(state);
+  document.getElementById('now').textContent = state.active ? `▶ ${state.active}` : t('remote.inMenu');
   const box = document.getElementById('apps');
   if (state.services && box.childElementCount !== state.services.length) {
     box.innerHTML = '';

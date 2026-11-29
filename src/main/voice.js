@@ -1,8 +1,10 @@
 // Voz: sobe o servidor Whisper (Python, openai-whisper já instalado) e
-// transforma frases em português em ações do Sofá.
+// transforma frases em português ou inglês em ações do Sofá.
 const { spawn } = require('child_process');
 const http = require('http');
 const path = require('path');
+const i18n = require('./i18n');
+const { lang } = i18n;
 
 const PORT = 8790;
 // no programa empacotado, o script fica fora do app.asar (o Python não lê de dentro dele)
@@ -13,8 +15,8 @@ const SERVICES = [
   { id: 'netflix', name: 'Netflix', words: ['netflix', 'netflics', 'net flix', 'netflis'] },
   { id: 'prime', name: 'Prime Video', words: ['prime video', 'amazon prime', 'prime', 'amazon'] },
   { id: 'disney', name: 'Disney+', words: ['disney plus', 'disney mais', 'disney+', 'disney', 'disnei'] },
-  { id: 'xcloud', name: 'Xbox Cloud Gaming', words: ['xbox cloud gaming', 'xbox cloud', 'cloud gaming', 'game pass', 'xcloud', 'xbox', 'jogos na nuvem'] },
-  { id: 'jellyfin', name: 'Jellyfin', words: ['jellyfin', 'jelly fin', 'meus filmes', 'minha biblioteca'] }
+  { id: 'xcloud', name: 'Xbox Cloud Gaming', words: ['xbox cloud gaming', 'xbox cloud', 'cloud gaming', 'game pass', 'xcloud', 'xbox', 'jogos na nuvem', 'cloud games'] },
+  { id: 'jellyfin', name: 'Jellyfin', words: ['jellyfin', 'jelly fin', 'meus filmes', 'minha biblioteca', 'my movies', 'my library'] }
 ];
 
 const enc = encodeURIComponent;
@@ -23,13 +25,15 @@ const SEARCH = {
   netflix: (q) => `https://www.netflix.com/search?q=${enc(q)}`,
   prime: (q) => `https://www.primevideo.com/search/?phrase=${enc(q)}`,
   disney: (q) => `https://www.disneyplus.com/search?q=${enc(q)}`,
-  xcloud: (q) => `https://www.xbox.com/pt-BR/play/search?q=${enc(q)}`,
+  xcloud: (q) => `https://www.xbox.com/${lang === 'pt' ? 'pt-BR' : 'en-US'}/play/search?q=${enc(q)}`,
   jellyfin: (q) => `http://localhost:8096/web/index.html#/search.html?query=${enc(q)}`
 };
 
-const OPEN_VERBS = /\b(abrir|abre|abra|iniciar|inicia|inicie|ir para|vai para|va para|entrar no|entra no|entrar na|entra na|ligar|liga|coloca|colocar|bota|botar|quero ver|quero assistir)\b/g;
-const SEARCH_VERBS = /\b(procurar|procura|procure|buscar|busca|busque|pesquisar|pesquisa|pesquise|achar|acha|encontrar|encontra|assistir|assiste|ver|tocar|toca|toque|reproduzir|passar|passa|jogar|joga|jogue)\b/g;
-const FILLER = new Set(['e', 'no', 'na', 'nos', 'nas', 'do', 'da', 'o', 'a', 'os', 'as', 'em', 'um', 'uma', 'ai', 'pra', 'para', 'me', 'de', 'sofa', 'favor', 'por', 'mim']);
+// verbos em português e inglês: os comandos funcionam nos dois idiomas
+const OPEN_VERBS = /\b(abrir|abre|abra|iniciar|inicia|inicie|ir para|vai para|va para|entrar no|entra no|entrar na|entra na|ligar|liga|coloca|colocar|bota|botar|quero ver|quero assistir|open|launch|start|go to|switch to|turn on|i want to watch)\b/g;
+const SEARCH_VERBS = /\b(procurar|procura|procure|buscar|busca|busque|pesquisar|pesquisa|pesquise|achar|acha|encontrar|encontra|assistir|assiste|ver|tocar|toca|toque|reproduzir|passar|passa|jogar|joga|jogue|search for|search|look for|find|watch|play)\b/g;
+const FILLER = new Set(['e', 'no', 'na', 'nos', 'nas', 'do', 'da', 'o', 'a', 'os', 'as', 'em', 'um', 'uma', 'ai', 'pra', 'para', 'me', 'de', 'sofa', 'favor', 'por', 'mim',
+  'on', 'in', 'to', 'for', 'some', 'please', 'let', 's', 'lets']); // sem 'the'/'you': fazem parte de títulos (The Office, You)
 
 // tira palavras de ligação só das pontas ("receita de bolo" mantém o "de")
 function trimFiller(s) {
@@ -57,15 +61,15 @@ function parse(text, activeId) {
   if (!t) return null;
 
   const simple = [
-    [/^(pausa|pausar|pause|parar|para|continuar|continua|play|da play|de play|dar play|tocar|toca|despausar|retomar)$/, 'Play/pausa', [{ type: 'playpause' }]],
-    [/^(voltar|volta|volte|retornar)$/, 'Voltar', [{ type: 'back' }]],
-    [/\b(tela inicial|inicio|menu principal|home|fechar|fecha|sair do app|sair)\b/, 'Início', [{ type: 'home' }]],
-    [/\b(aumenta|aumentar|aumente|sobe|subir|suba|mais alto)\b.*\b(volume|som)?/, 'Volume +', repeat({ type: 'volume', dir: 'volup' }, 5)],
-    [/\b(diminui|diminuir|diminua|abaixa|abaixar|abaixe|baixa|baixar|mais baixo)\b/, 'Volume −', repeat({ type: 'volume', dir: 'voldown' }, 5)],
-    [/\b(preencher|preenche|proporcao|ultrawide|ultra wide|tela toda|esticar|estica|zoom)\b/, 'Proporção', [{ type: 'aspect' }]],
-    [/\b(mudo|silencia|silenciar|tira o som|sem som|volta o som)\b/, 'Mudo', [{ type: 'volume', dir: 'mute' }]],
-    [/\b(avanca|avancar|avance|adianta|adiantar|adiante|pula|pular|pule)\b/, 'Avançar', repeat({ type: 'seek', dir: 'fwd' }, 3)],
-    [/\b(retrocede|retroceder|volta um pouco|voltar um pouco|rebobina|rebobinar)\b/, 'Retroceder', repeat({ type: 'seek', dir: 'back' }, 3)]
+    [/^(pausa|pausar|pause|parar|para|continuar|continua|play|da play|de play|dar play|tocar|toca|despausar|retomar|stop|resume|unpause|continue|play it)$/, i18n.t('cmd.playpause'), [{ type: 'playpause' }]],
+    [/^(voltar|volta|volte|retornar|back|go back)$/, i18n.t('cmd.back'), [{ type: 'back' }]],
+    [/\b(tela inicial|inicio|menu principal|home|fechar|fecha|sair do app|sair|go home|home screen|main menu|close|exit|quit)\b/, i18n.t('cmd.home'), [{ type: 'home' }]],
+    [/\b(aumenta|aumentar|aumente|sobe|subir|suba|mais alto|volume up|turn it up|turn up|louder)\b.*\b(volume|som)?/, i18n.t('cmd.volup'), repeat({ type: 'volume', dir: 'volup' }, 5)],
+    [/\b(diminui|diminuir|diminua|abaixa|abaixar|abaixe|baixa|baixar|mais baixo|volume down|turn it down|turn down|quieter|lower)\b/, i18n.t('cmd.voldown'), repeat({ type: 'volume', dir: 'voldown' }, 5)],
+    [/\b(preencher|preenche|proporcao|ultrawide|ultra wide|tela toda|esticar|estica|zoom|aspect ratio|aspect|fill screen|full screen|stretch)\b/, i18n.t('cmd.aspect'), [{ type: 'aspect' }]],
+    [/\b(mudo|silencia|silenciar|tira o som|sem som|volta o som|mute|unmute|silence)\b/, i18n.t('cmd.mute'), [{ type: 'volume', dir: 'mute' }]],
+    [/\b(avanca|avancar|avance|adianta|adiantar|adiante|pula|pular|pule|skip|fast forward|forward|skip ahead)\b/, i18n.t('cmd.fwd'), repeat({ type: 'seek', dir: 'fwd' }, 3)],
+    [/\b(retrocede|retroceder|volta um pouco|voltar um pouco|rebobina|rebobinar|rewind|go back a bit|back a bit)\b/, i18n.t('cmd.rewind'), repeat({ type: 'seek', dir: 'back' }, 3)]
   ];
 
   const service = SERVICES.find((s) => s.words.some((w) => new RegExp(`\\b${w.replace('+', '\\+')}`).test(t)));
@@ -78,14 +82,14 @@ function parse(text, activeId) {
   const wantsSearch = new RegExp(SEARCH_VERBS.source).test(rest);
   rest = trimFiller(rest.replace(/\+/g, ' ').replace(OPEN_VERBS, ' ').replace(SEARCH_VERBS, ' ').replace(/\s+/g, ' ').trim());
 
-  if (service && !rest) return { label: `Abrindo ${service.name}`, actions: [{ type: 'launch', id: service.id }] };
+  if (service && !rest) return { label: i18n.t('cmd.opening', { name: service.name }), actions: [{ type: 'launch', id: service.id }] };
 
   // busca: no serviço citado, senão no app aberto, senão no YouTube
   const target = service || SERVICES.find((s) => s.id === activeId) || SERVICES[0];
   const query = rest || t;
   if (!service && !wantsSearch && !activeId && query.split(' ').length < 2) return null;
   return {
-    label: `Buscando “${query}” no ${target.name}`,
+    label: i18n.t('cmd.searching', { query, name: target.name }),
     actions: [{ type: 'launch', id: target.id, url: SEARCH[target.id](query) }]
   };
 }
@@ -99,7 +103,7 @@ class Voice {
   start() {
     const python = process.env.SOFA_PYTHON || 'python';
     this.proc = spawn(python, [SERVER], {
-      env: { ...process.env, SOFA_WHISPER_PORT: String(PORT), PYTHONIOENCODING: 'utf-8', PYTHONWARNINGS: 'ignore' },
+      env: { ...process.env, SOFA_WHISPER_PORT: String(PORT), SOFA_WHISPER_LANG: lang, PYTHONIOENCODING: 'utf-8', PYTHONWARNINGS: 'ignore' },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true
     });

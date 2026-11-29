@@ -46,7 +46,8 @@
   //   Preencher -> ocupa a largura toda (corta as faixas de filmes 2.39:1)
   //   Esticar   -> distorce para preencher
   try {
-    const MODES = [['contain', 'Original'], ['zoom', 'Zoom suave'], ['cover', 'Preencher ultrawide'], ['fill', 'Esticar']];
+    // o nome exibido de cada modo vem do processo principal (aspect.<modo> em i18n.js)
+    const MODES = [['contain'], ['zoom'], ['cover'], ['fill']];
     const CSS = {
       contain: '',
       zoom: 'video { object-fit: contain !important; transform: scale(1.16) !important; transform-origin: 50% 50% !important; }',
@@ -66,7 +67,7 @@
       const i = (MODES.findIndex(([m]) => m === read()) + 1) % MODES.length;
       try { localStorage.setItem(KEY, MODES[i][0]); } catch {}
       apply(MODES[i][0]);
-      return MODES[i][1];
+      return MODES[i][0];
     };
   } catch {}
 

@@ -11,6 +11,14 @@ const NO_SPEECH = 5000;     // ms sem nenhuma fala cancela
 const MAX_LEN = 9000;       // ms máximos de gravação
 
 let rec = null;
+let L = {};
+const t = (k, v = {}) => (L[k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+window.voice.i18n().then((r) => {
+  L = r.strings;
+  document.documentElement.lang = r.locale;
+  stateEl.textContent = t('overlay.listening');
+  mainEl.textContent = t('overlay.speak');
+});
 
 function show(state, text, cls = '') {
   pill.className = 'pill show ' + cls;
@@ -22,18 +30,18 @@ async function pickMic() {
   const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'audioinput');
   // o microfone do DualSense (só disponível com o controle no cabo USB)
   const ds = devs.find((d) => /dualsense|wireless controller/i.test(d.label));
-  return ds ? { deviceId: { exact: ds.deviceId }, label: 'microfone do controle' } : { label: 'microfone do PC' };
+  return ds ? { deviceId: { exact: ds.deviceId }, label: t('overlay.micPad') } : { label: t('overlay.micPc') };
 }
 
 async function start() {
   if (rec) return;
-  show('Ouvindo…', 'Fale um comando');
+  show(t('overlay.listening'), t('overlay.speak'));
   try {
     const mic = await pickMic();
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: { deviceId: mic.deviceId, channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     });
-    stateEl.textContent = `Ouvindo pelo ${mic.label}…`;
+    stateEl.textContent = t('overlay.listeningVia', { mic: mic.label });
     const ctx = new AudioContext({ sampleRate: RATE });
     const src = ctx.createMediaStreamSource(stream);
     const proc = ctx.createScriptProcessor(2048, 1, 1);
@@ -49,14 +57,14 @@ async function start() {
       bars.forEach((b, i) => (b.style.height = 6 + Math.min(24, rms * 600 * (0.6 + Math.abs(Math.sin(now / 90 + i)))) + 'px'));
       if (rms > SPEECH_RMS) { rec.speech = true; rec.lastVoice = now; }
       if (rec.speech && now - rec.lastVoice > END_SILENCE) finish();
-      else if (!rec.speech && now - rec.started > NO_SPEECH) cancel('Não ouvi nada');
+      else if (!rec.speech && now - rec.started > NO_SPEECH) cancel(t('overlay.heardNothing'));
       else if (now - rec.started > MAX_LEN) finish();
     };
     src.connect(proc);
     proc.connect(ctx.destination);
   } catch (e) {
     rec = null;
-    show('Microfone', 'Nenhum microfone disponível', 'error');
+    show(t('overlay.mic'), t('overlay.noMic'), 'error');
     window.voice.cancelled('sem microfone');
   }
 }
@@ -75,15 +83,15 @@ function teardown() {
 
 function cancel(msg) {
   teardown();
-  show('Voz', msg, 'error');
+  show(t('overlay.voice'), msg, 'error');
   window.voice.cancelled(msg);
 }
 
 function finish() {
   const r = teardown();
   if (!r) return;
-  if (!r.speech) return cancel('Não ouvi nada');
-  show('Entendendo…', '…', 'thinking');
+  if (!r.speech) return cancel(t('overlay.heardNothing'));
+  show(t('overlay.thinking'), '…', 'thinking');
   window.voice.sendAudio(encodeWav(r.chunks));
 }
 
