@@ -14,10 +14,13 @@ const { lanIp } = require('./net');
 const { Voice, parse } = require('./voice');
 const { Recents, SNAPSHOT } = require('./recents');
 const Icons = require('./icons');
+const i18n = require('./i18n');
+const { t } = i18n;
 
 const REMOTE_PORT = 8787;
 const DIAL_PORT = 56790;
 const DEVICE_NAME = 'Sofá (PC)';
+const REMOTE_STRINGS = Object.fromEntries(Object.entries(i18n.strings).filter(([k]) => k.startsWith('remote.')));
 
 // mesma pasta de dados no modo dev e no programa instalado (logins do Edge, ícones, recentes)
 app.setPath('userData', path.join(app.getPath('appData'), 'sofa'));
@@ -41,7 +44,7 @@ const status = { remoteUrl: `http://${ip}:${REMOTE_PORT}`, deviceName: DEVICE_NA
 function pushStatus(patch = {}) {
   Object.assign(status, patch);
   win?.webContents.send('status', status);
-  remote.setState({ active: status.active, services: services.map(({ id, name, color }) => ({ id, name, color })) });
+  remote.setState({ active: status.active, services: services.map(({ id, name, color }) => ({ id, name, color })), lang: i18n.lang, strings: REMOTE_STRINGS });
 }
 
 function showLauncher() {
@@ -86,8 +89,8 @@ async function route(action) {
         return voiceToggle();
       case 'aspect': {
         if (!edge.active) return;
-        const label = await edge.eval('window.__sofaAspect ? __sofaAspect() : null');
-        if (label) { overlayShow('Proporção', label); overlayHide(1500); }
+        const mode = await edge.eval('window.__sofaAspect ? __sofaAspect() : null');
+        if (mode) { overlayShow(t('overlay.aspect'), t('aspect.' + mode)); overlayHide(1500); }
         return;
       }
       case 'command':
@@ -160,7 +163,7 @@ function voiceToggle() {
   if (voiceState === 'listening') return overlay.webContents.send('voice:stop');
   if (voiceState === 'thinking') return;
   if (!voice.ready) {
-    overlayShow('Voz', 'Carregando o reconhecimento de voz…', 'thinking');
+    overlayShow(t('overlay.voice'), t('overlay.loading'), 'thinking');
     return overlayHide(2500);
   }
   voiceState = 'listening';
@@ -172,12 +175,12 @@ function voiceToggle() {
 async function runCommand(text) {
   voiceState = 'idle';
   if (!text || !text.trim()) {
-    overlayShow('Voz', 'Não ouvi nada', 'error');
+    overlayShow(t('overlay.voice'), t('overlay.heardNothing'), 'error');
     return overlayHide();
   }
   const cmd = parse(text, edge.service?.id);
   if (!cmd) {
-    overlayShow('Não entendi', `“${text}”`, 'error');
+    overlayShow(t('overlay.notUnderstood'), `“${text}”`, 'error');
     return overlayHide(2600);
   }
   overlayShow(`“${text}”`, cmd.label);
@@ -192,7 +195,7 @@ ipcMain.on('voice:audio', async (_e, buf) => {
     await runCommand(text);
   } catch (e) {
     voiceState = 'idle';
-    overlayShow('Voz', 'Erro no reconhecimento: ' + e.message, 'error');
+    overlayShow(t('overlay.voice'), t('overlay.error', { msg: e.message }), 'error');
     overlayHide(3000);
   }
 });
@@ -222,15 +225,22 @@ function createWindow() {
 
 ipcMain.handle('services', async () => {
   const jellyfinUp = await checkUrl('http://localhost:8096/health');
-  return services.map(({ id, name, hint, color }) => ({
+  return services.map(({ id, name, color }) => ({
     id, name, color, icon: icons.get(id),
-    hint: id === 'jellyfin' && !jellyfinUp ? 'Servidor não instalado' : hint,
+    hint: t(id === 'jellyfin' && !jellyfinUp ? 'hint.noServer' : 'hint.' + id),
     disabled: id === 'jellyfin' && !jellyfinUp
   }));
 });
 ipcMain.handle('status', async () => ({ ...status, qr: await QRCode.toDataURL(status.remoteUrl, { margin: 1, width: 360 }) }));
 ipcMain.on('action', (_e, action) => route(action));
 ipcMain.on('quit', () => app.quit());
+ipcMain.handle('i18n', () => ({ lang: i18n.lang, locale: i18n.locale, other: i18n.other, strings: i18n.strings }));
+// troca de idioma: grava a escolha e reinicia (serviços, voz e Whisper leem o idioma ao subir)
+ipcMain.on('set-lang', (_e, lang) => {
+  i18n.setLang(lang);
+  app.relaunch();
+  app.quit();
+});
 ipcMain.handle('recents', () => recents.list());
 ipcMain.on('recent-remove', (_e, key) => {
   recents.remove(key);
@@ -249,7 +259,7 @@ app.whenReady().then(async () => {
 
   edge.on('opened', (s) => {
     pushStatus({ active: s.name });
-    if (s.gamepad === 'native') setTimeout(() => { overlayShow(s.name, 'O controle vai direto para o jogo · segure PS/Xbox para voltar ao Sofá'); overlayHide(4500); }, 2500);
+    if (s.gamepad === 'native') setTimeout(() => { overlayShow(s.name, t('overlay.nativePad')); overlayHide(4500); }, 2500);
   });
   edge.on('closed', () => {
     dial.setRunning('YouTube', false);

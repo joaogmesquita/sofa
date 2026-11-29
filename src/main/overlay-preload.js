@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('voice', {
+  i18n: () => ipcRenderer.invoke('i18n'),
   onStart: (cb) => ipcRenderer.on('voice:start', () => cb()),
   onStop: (cb) => ipcRenderer.on('voice:stop', () => cb()),
   onShow: (cb) => ipcRenderer.on('voice:show', (_e, m) => cb(m)),

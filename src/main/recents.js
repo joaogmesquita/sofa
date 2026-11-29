@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
+const { t } = require('./i18n');
 
 const MAX = 14;
 const MIN_WATCH_S = 45; // só conta como assistido depois disso
@@ -84,7 +85,7 @@ class Recents {
         const j = await getJson(`https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=${snap.videoId}`);
         if (j) this.titles[snap.videoId] = { title: j.title, subtitle: j.author_name };
       }
-      Object.assign(item, this.titles[snap.videoId] || { title: 'Vídeo do YouTube' });
+      Object.assign(item, this.titles[snap.videoId] || { title: t('recents.youtubeVideo') });
     } else {
       const cleanUrl = snap.url.split('#')[0];
       item.key = service.id + ':' + cleanUrl.replace(/[?&]trackId=.*$/, '');

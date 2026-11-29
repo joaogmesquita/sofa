@@ -18,7 +18,12 @@ import whisper
 
 MODEL = os.environ.get("SOFA_WHISPER_MODEL", "small")
 PORT = int(os.environ.get("SOFA_WHISPER_PORT", "8790"))
-PROMPT = "Comandos de TV: abrir Netflix, YouTube, Prime Video, Disney+, Jellyfin. Pausar, voltar, volume."
+LANG = os.environ.get("SOFA_WHISPER_LANG", "pt")
+PROMPTS = {
+    "pt": "Comandos de TV: abrir Netflix, YouTube, Prime Video, Disney+, Jellyfin. Pausar, voltar, volume.",
+    "en": "TV commands: open Netflix, YouTube, Prime Video, Disney+, Jellyfin. Pause, go back, volume up.",
+}
+PROMPT = PROMPTS.get(LANG, PROMPTS["pt"])
 
 torch.set_num_threads(max(1, (os.cpu_count() or 4) // 2))
 t0 = time.time()
@@ -49,7 +54,7 @@ class Handler(BaseHTTPRequestHandler):
             with wave.open(io.BytesIO(data)) as w:
                 audio = np.frombuffer(w.readframes(w.getnframes()), np.int16).astype(np.float32) / 32768
             t = time.time()
-            r = model.transcribe(audio, language="pt", fp16=False, initial_prompt=PROMPT,
+            r = model.transcribe(audio, language=LANG, fp16=False, initial_prompt=PROMPT,
                                  condition_on_previous_text=False, temperature=0)
             text = r["text"].strip()
             print(f"[whisper] {time.time() - t:.1f}s: {text}", flush=True)

@@ -4,8 +4,23 @@ const AMBIENT_AFTER = 120000; // 2 min sem uso -> tela de transmissão
 const ICON = {
   cast: '<svg viewBox="0 0 24 24"><path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6v-2h6V5H5v3H3V5Zm0 5a9 9 0 0 1 9 9h-2a7 7 0 0 0-7-7v-2Zm0 4a5 5 0 0 1 5 5H6a3 3 0 0 0-3-3v-2Zm0 4a1 1 0 0 1 1 1H3v-1Z"/></svg>',
   refresh: '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 0 1 7.4 5H17v2h6V5h-2v2.3A10 10 0 1 0 22 12h-2a8 8 0 1 1-8-8Z"/></svg>',
-  power: '<svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2V2Zm-4.2 3.4 1.4 1.4A6 6 0 1 0 15.8 6.8l1.4-1.4A8 8 0 1 1 6.8 5.4Z"/></svg>'
+  power: '<svg viewBox="0 0 24 24"><path d="M11 2h2v10h-2V2Zm-4.2 3.4 1.4 1.4A6 6 0 1 0 15.8 6.8l1.4-1.4A8 8 0 1 1 6.8 5.4Z"/></svg>',
+  lang: '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20Zm-2.3 2.4A8 8 0 0 0 4.1 11h3.4c.2-2.4.9-4.7 2.2-6.6Zm4.6 0c1.3 1.9 2 4.2 2.2 6.6h3.4a8 8 0 0 0-5.6-6.6ZM12 4.3c-1.3 1.8-2.2 4.1-2.4 6.7h4.8c-.2-2.6-1.1-4.9-2.4-6.7ZM4.1 13a8 8 0 0 0 5.6 6.6c-1.3-1.9-2-4.2-2.2-6.6H4.1Zm5.5 0c.2 2.6 1.1 4.9 2.4 6.7 1.3-1.8 2.2-4.1 2.4-6.7H9.6Zm6.9 0c-.2 2.4-.9 4.7-2.2 6.6a8 8 0 0 0 5.6-6.6h-3.4Z"/></svg>'
 };
+
+// textos vêm do processo principal (src/main/i18n.js)
+let L = {};
+let locale = 'pt-BR';
+let otherLang = 'en';
+const t = (k, v = {}) => (L[k] || k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? '');
+
+function applyStaticText() {
+  document.documentElement.lang = locale;
+  document.querySelectorAll('[data-i18n]').forEach((el) => (el.textContent = t(el.dataset.i18n)));
+  document.querySelectorAll('[data-i18n-html]').forEach((el) => (el.innerHTML = t(el.dataset.i18nHtml)));
+  document.querySelectorAll('[data-i18n-title]').forEach((el) => (el.title = t(el.dataset.i18nTitle)));
+  document.querySelectorAll('[data-i18n-alt]').forEach((el) => (el.alt = t(el.dataset.i18nAlt)));
+}
 
 let services = [];
 let recents = [];
@@ -22,19 +37,21 @@ const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<
 
 // ---------- montagem ----------
 function build() {
+  if (!L['launcher.apps']) return; // textos ainda não chegaram; o reload() inicial monta depois
   const prev = currentItem();
   rows = [];
   if (recents.length) {
-    rows.push({ id: 'recents', title: 'Continuar assistindo', items: recents.map((r) => ({ kind: 'recent', data: r })) });
+    rows.push({ id: 'recents', title: t('launcher.continue'), items: recents.map((r) => ({ kind: 'recent', data: r })) });
   }
   rows.push({
     id: 'apps',
-    title: 'Apps',
+    title: t('launcher.apps'),
     items: [
       ...services.map((s) => ({ kind: 'app', data: s })),
-      { kind: 'util', data: { id: 'ambient', name: 'Transmitir', icon: ICON.cast } },
-      { kind: 'util', data: { id: 'refresh', name: 'Atualizar', icon: ICON.refresh } },
-      { kind: 'util', data: { id: 'quit', name: 'Sair', icon: ICON.power } }
+      { kind: 'util', data: { id: 'ambient', name: t('launcher.cast'), icon: ICON.cast } },
+      { kind: 'util', data: { id: 'refresh', name: t('launcher.refresh'), icon: ICON.refresh } },
+      { kind: 'util', data: { id: 'lang', name: t('launcher.language'), icon: ICON.lang } },
+      { kind: 'util', data: { id: 'quit', name: t('launcher.quit'), icon: ICON.power } }
     ]
   });
 
@@ -55,7 +72,7 @@ function build() {
         if (it.data.disabled) el.classList.add('disabled');
         if (it.data.icon) el.classList.add('has-icon');
         el.innerHTML = (it.data.icon ? `<img class="icon" src="${it.data.icon}" alt=""><span class="label">${esc(it.data.name)}</span>` : `<span class="name">${esc(it.data.name)}</span>`) +
-          (it.data.disabled ? '<span class="badge">indisponível</span>' : '');
+          (it.data.disabled ? `<span class="badge">${esc(t('launcher.unavailable'))}</span>` : '');
       } else if (it.kind === 'util') {
         el.innerHTML = `${it.data.icon}<span>${esc(it.data.name)}</span>`;
       } else {
@@ -65,7 +82,7 @@ function build() {
         else el.classList.add('noimg');
         const pct = r.duration ? Math.min(100, (r.time / r.duration) * 100) : 0;
         el.innerHTML = `${r.image ? '' : `<span class="noimg-word">${esc(r.serviceName)}</span>`}
-          <span class="info"><span class="t">${esc(r.title)}</span><span class="s"><i></i>${esc(r.serviceName)}${r.duration ? ' · faltam ' + fmtMin(r.duration - r.time) : ''}</span></span>
+          <span class="info"><span class="t">${esc(r.title)}</span><span class="s"><i></i>${esc(r.serviceName)}${r.duration ? ' · ' + esc(t('launcher.left', { t: fmtMin(r.duration - r.time) })) : ''}</span></span>
           ${pct ? `<span class="bar"><i style="width:${pct}%"></i></span>` : ''}`;
       }
       it.el = el;
@@ -156,12 +173,12 @@ function updateHero(it) {
   if (it.kind === 'app') {
     const s = it.data;
     const last = recents.find((r) => r.service === s.id);
-    eyebrow = 'App';
+    eyebrow = t('launcher.app');
     heroIcon = s.icon;
     title = s.name;
     color = s.color;
-    meta = s.disabled ? s.hint : last ? `Continuar: ${last.title}` : s.hint;
-    chips = chip('A', 'Abrir') + chip('🎤', `diga “abrir ${s.name}”`);
+    meta = s.disabled ? s.hint : last ? t('launcher.continueTitle', { title: last.title }) : s.hint;
+    chips = chip('A', t('launcher.open')) + chip('🎤', t('launcher.sayOpen', { name: s.name }));
     setBackground('app:' + s.id, { color, word: s.name });
   } else if (it.kind === 'recent') {
     const r = it.data;
@@ -169,21 +186,17 @@ function updateHero(it) {
     heroIcon = services.find((x) => x.id === r.service)?.icon;
     title = r.title;
     color = r.color;
-    meta = [r.subtitle, r.duration ? `faltam ${fmtMin(r.duration - r.time)}` : ''].filter(Boolean).join(' · ');
+    meta = [r.subtitle, r.duration ? t('launcher.left', { t: fmtMin(r.duration - r.time) }) : ''].filter(Boolean).join(' · ');
     progress = r.duration ? (r.time / r.duration) * 100 : 0;
-    chips = chip('A', 'Continuar') + chip('X', 'Remover da lista');
+    chips = chip('A', t('launcher.resume')) + chip('X', t('launcher.removeFromList'));
     setBackground('rec:' + r.key, { image: r.image, color, word: r.serviceName });
   } else {
     const u = it.data;
     color = '#7c9cff';
     eyebrow = 'Sofá';
-    title = { ambient: 'Transmitir do celular', refresh: 'Atualizar', quit: 'Sair do Sofá' }[u.id];
-    meta = {
-      ambient: 'No app do YouTube, toque em Transmitir e escolha Sofá (PC). No Jellyfin, escolha a sessão deste PC.',
-      refresh: 'Recarrega a lista de apps e verifica o servidor do Jellyfin.',
-      quit: 'Fecha o launcher e os apps abertos.'
-    }[u.id];
-    chips = chip('A', 'Selecionar');
+    title = t('launcher.util.' + u.id);
+    meta = t('launcher.utilMeta.' + u.id);
+    chips = chip('A', t('launcher.select'));
     setBackground('util', { color, word: '' });
   }
   hero.style.setProperty('--c', color);
@@ -207,13 +220,14 @@ function activate(it) {
   if (!it) return;
   if (it.kind === 'app') {
     if (it.data.disabled) return toast(`${it.data.name}: ${it.data.hint}`);
-    toast(`Abrindo ${it.data.name}…`);
+    toast(t('launcher.opening', { name: it.data.name }));
     window.sofa.send({ type: 'launch', id: it.data.id });
   } else if (it.kind === 'recent') {
-    toast(`Continuando ${it.data.title}…`);
+    toast(t('launcher.resuming', { title: it.data.title }));
     window.sofa.send({ type: 'launch', id: it.data.service, url: it.data.url });
   } else if (it.data.id === 'quit') window.sofa.quit();
-  else if (it.data.id === 'refresh') reload().then(() => toast('Atualizado'));
+  else if (it.data.id === 'lang') window.sofa.setLang(otherLang);
+  else if (it.data.id === 'refresh') reload().then(() => toast(t('launcher.updated')));
   else if (it.data.id === 'ambient') showAmbient(true);
 }
 
@@ -257,7 +271,7 @@ function handle(action) {
   else if (action.type === 'ok') activate(currentItem());
   else if (action.type === 'playpause') {
     const it = currentItem();
-    if (it?.kind === 'recent') { window.sofa.removeRecent(it.data.key); toast('Removido de “Continuar assistindo”'); }
+    if (it?.kind === 'recent') { window.sofa.removeRecent(it.data.key); toast(t('launcher.removed')); }
   }
 }
 window.sofa.onAction(handle);
@@ -303,13 +317,12 @@ window.sofa.onServicesChanged(() => reload());
 
 function tick() {
   const now = new Date();
-  const hm = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  const hm = now.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
   $('#clock').textContent = hm;
   $('#amb-clock').textContent = hm;
-  $('#amb-date').textContent = now.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#amb-date').textContent = now.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
 }
 setInterval(tick, 1000);
-tick();
 
 // o YouTube devolve uma imagem cinza de 120 px quando não há miniatura: descarta
 const imgOk = {};
@@ -337,6 +350,12 @@ async function reload() {
 }
 
 (async () => {
+  const i = await window.sofa.i18n();
+  L = i.strings;
+  locale = i.locale;
+  otherLang = i.other;
+  applyStaticText();
+  tick();
   const s = await window.sofa.status();
   applyStatus(s);
   $('#qr').src = s.qr;
